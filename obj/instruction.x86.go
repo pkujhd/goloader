@@ -6,6 +6,8 @@ package obj
 import (
 	"cmd/objfile/sys"
 	"fmt"
+	"regexp"
+	"strconv"
 
 	_ "unsafe"
 )
@@ -89,10 +91,12 @@ func DumpCode(text []byte, archName string) {
 }
 
 func IsExtraRegister(regName string) bool {
-	switch regName {
-	case "R8", "R9", "R10", "R11", "R12", "R13", "R14", "R15":
-		return true
-	default:
-		return false
+	registerMatch := regexp.MustCompile(`R(\d+)`).FindStringSubmatch(regName)
+	if len(registerMatch) > 1 {
+		index, _ := strconv.Atoi(registerMatch[1])
+		if index >= 8 && index <= 15 {
+			return true
+		}
 	}
+	return false
 }
