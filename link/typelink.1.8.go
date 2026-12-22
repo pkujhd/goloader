@@ -26,4 +26,8 @@ func (linker *Linker) AddTypeLink(codeModule *CodeModule) {
 	}
 }
 
-func removeModuleToTypelinks(md *moduledata) {}
+func removeModuleToTypelinks(md *moduledata) {
+	for key := range md.typemap {
+		delete(md.typemap, key)
+	}
+}

@@ -33,4 +33,7 @@ func removeModuleToTypelinks(md *moduledata) {
 	lock(moduleToTypelinksLock)
 	delete(*moduleToTypelinks, md)
 	unlock(moduleToTypelinksLock)
+	for key := range md.typemap {
+		delete(md.typemap, key)
+	}
 }
