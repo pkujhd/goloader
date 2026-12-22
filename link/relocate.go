@@ -299,7 +299,7 @@ func (linker *Linker) relocateCALLARM(addr uintptr, loc obj.Reloc, segment *segm
 func (linker *Linker) relocate(codeModule *CodeModule, symbolMap, symPtr map[string]uintptr) (err error) {
 	segment := &codeModule.segment
 	byteOrder := linker.Arch.ByteOrder
-	tlsOffset := uint32(tls.GetTLSOffset(linker.Arch, linker.Arch.PtrSize))
+	tlsOffset := tls.GetTLSOffset(linker.Arch, linker.Arch.PtrSize)
 	for _, symbol := range linker.SymMap {
 		interfaceTypeMap := getUseInterfaceTypeMap(symbol)
 		for _, loc := range symbol.Reloc {
@@ -319,8 +319,12 @@ func (linker *Linker) relocate(codeModule *CodeModule, symbolMap, symPtr map[str
 			if symAddr != constants.InvalidHandleValue {
 				symAddr = uintptr(int(symAddr) + loc.Add)
 				switch loc.Type {
-				case reloctype.R_TLS_LE, reloctype.R_TLS_IE:
-					byteOrder.PutUint32(relocByte[loc.Offset:], tlsOffset)
+				case reloctype.R_TLS_LE:
+					byteOrder.PutUint32(relocByte[loc.Offset:], uint32(tlsOffset))
+				case reloctype.R_TLS_IE:
+					offset := uint32(segment.dataBase + segment.dataOff - (addrBase + loc.GetEnd()))
+					byteOrder.PutUint32(relocByte[loc.Offset:], offset)
+					putAddressAddOffset(byteOrder, segment.dataByte, &segment.dataOff, uint64(tlsOffset))
 				case reloctype.R_CALL, reloctype.R_CALL | reloctype.R_WEAK:
 					err = linker.relocateCALL(symAddr, loc, segment, relocByte, addrBase)
 				case reloctype.R_PCREL:
