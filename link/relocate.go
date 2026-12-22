@@ -27,6 +27,9 @@ func expandFunc(linker *Linker, objsym *obj.ObjSymbol, symbol *obj.Sym) {
 	// instructions at the end in the case of a 32 bit overflow. These epilogue PCs need to be added to
 	// the PCData, PCLine, PCFile, PCSP etc.
 	for i, reloc := range objsym.Reloc {
+		if reloc.Type == reloctype.R_GOTPCREL || reloc.Type == reloctype.R_TLS_IE {
+			linker.ExtraData += constants.PtrSize
+		}
 		// on linux/amd64, mmap force return < 32bit address,
 		// doesn't need to add extra instructions except relocate symbol is a string.
 		// because string is dynamic allocate in a far address
@@ -59,7 +62,7 @@ func expandFunc(linker *Linker, objsym *obj.ObjSymbol, symbol *obj.Sym) {
 					linker.ExtraData += constants.PtrSize
 				default:
 				}
-			case reloctype.R_GOTPCREL, reloctype.R_ARM64_GOTPCREL:
+			case reloctype.R_ARM64_GOTPCREL:
 				linker.ExtraData += constants.PtrSize
 			}
 
