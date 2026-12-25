@@ -33,6 +33,13 @@ type Arg interface {
 	isArg()
 }
 
+// These patterns are compiled once at init: both helpers run for every
+// relocated instruction, so recompiling per call was pure overhead.
+var (
+	registerPattern    = regexp.MustCompile(`R(\d+)`)
+	xmmRegisterPattern = regexp.MustCompile(`X(\d+)`)
+)
+
 func (op Op) String() string { return OpString(op) }
 
 func MarkReloc(text []byte, relocs []Reloc, offset int, archName string) {
@@ -54,6 +61,7 @@ func MarkReloc(text []byte, relocs []Reloc, offset int, archName string) {
 		} else {
 			for relocId < relocsLen && relocs[relocId].Offset >= pc && relocs[relocId].Offset < pc+inst.Len {
 				relocs[relocId].Op = uint(inst.Op)
+				relocs[relocId].MemBytes = inst.MemBytes
 				relocs[relocId].Text = text[pc : pc+inst.Len]
 				relocs[relocId].Start = pc + offset
 				relocs[relocId].End = pc + offset + inst.Len
@@ -91,7 +99,18 @@ func DumpCode(text []byte, archName string) {
 }
 
 func IsExtraRegister(regName string) bool {
-	registerMatch := regexp.MustCompile(`R(\d+)`).FindStringSubmatch(regName)
+	registerMatch := registerPattern.FindStringSubmatch(regName)
+	if len(registerMatch) > 1 {
+		index, _ := strconv.Atoi(registerMatch[1])
+		if index >= 8 && index <= 15 {
+			return true
+		}
+	}
+	return false
+}
+
+func IsExtraXmmRegister(regName string) bool {
+	registerMatch := xmmRegisterPattern.FindStringSubmatch(regName)
 	if len(registerMatch) > 1 {
 		index, _ := strconv.Atoi(registerMatch[1])
 		if index >= 8 && index <= 15 {

@@ -83,11 +83,12 @@ type Reloc struct {
 }
 
 type Instruction struct {
-	Op    uint
-	Start int
-	End   int
-	Text  []byte
-	Args  []string
+	Op       uint
+	Start    int
+	End      int
+	MemBytes int
+	Text     []byte
+	Args     []string
 }
 
 type Epilogue struct {

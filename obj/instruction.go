@@ -18,6 +18,10 @@ func IsExtraRegister(regName string) bool {
 	return false
 }
 
+func IsExtraXmmRegister(regName string) bool {
+	return false
+}
+
 func AddInstLinkName(symPtr map[string]uintptr) {
-	
+
 }
