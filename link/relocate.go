@@ -10,29 +10,17 @@ import (
 	"github.com/pkujhd/goloader/objabi/tls"
 )
 
-const (
-	maxExtraCodeSize_ADDRARM64        = 24
-	maxExtraCodeSize_CALLARM64        = 16
-	maxExtraCodeSize_ARM64_PCREL_LDST = 24
-	maxExtraCodeSize_PCRELxMOV        = 18
-	maxExtraCodeSize_PCRELxCMPL       = 22
-	maxExtraCodeSize_PCRELxCALL       = 11
-	maxExtraCodeSize_PCRELxJMP        = 6
-	maxExtraCodeSize_CALL             = 11
-)
-
+// Pessimistically pad the function text with extra bytes for any relocations which might add extra
+// instructions at the end in the case of a 32 bit overflow. These epilogue PCs need to be added to
+// the PCData, PCLine, PCFile, PCSP etc.
 func expandFunc(linker *Linker, objsym *obj.ObjSymbol, symbol *obj.Sym) {
-	// Pessimistically pad the function text with extra bytes for any relocations which might add extra
-	// instructions at the end in the case of a 32 bit overflow. These epilogue PCs need to be added to
-	// the PCData, PCLine, PCFile, PCSP etc.
 	for i, reloc := range objsym.Reloc {
 		if reloc.Type == reloctype.R_GOTPCREL || reloc.Type == reloctype.R_TLS_IE {
 			linker.ExtraData += constants.PtrSize
-		}
-		// on linux/amd64, mmap force return < 32bit address,
-		// doesn't need to add extra instructions except relocate symbol is a string.
-		// because string is dynamic allocate in a far address
-		if !isMmapInLowAddress(linker.Arch.Name) || isStringTypeName(reloc.SymName) {
+		} else if !isMmapInLowAddress(linker.Arch.Name) || isStringTypeName(reloc.SymName) {
+			// on linux/amd64, mmap force return < 32bit address,
+			// doesn't need to add extra instructions except relocate symbol is a string.
+			// because string is dynamic allocate in a far address
 			epilogue := &(objsym.Reloc[i].Epilogue)
 			epilogue.Offset = len(linker.Code) - symbol.Offset
 			switch reloc.Type {
@@ -42,27 +30,17 @@ func expandFunc(linker *Linker, objsym *obj.ObjSymbol, symbol *obj.Sym) {
 				epilogue.Size = maxExtraCodeSize_CALLARM64
 			case reloctype.R_ARM64_PCREL_LDST8, reloctype.R_ARM64_PCREL_LDST16, reloctype.R_ARM64_PCREL_LDST32, reloctype.R_ARM64_PCREL_LDST64:
 				epilogue.Size = maxExtraCodeSize_ARM64_PCREL_LDST
-			case reloctype.R_CALL:
-				epilogue.Size = maxExtraCodeSize_CALL
-				linker.ExtraData += constants.PtrSize
-			case reloctype.R_PCREL:
-				switch obj.GetOpName(reloc.Op) {
-				case "LEA":
-					linker.ExtraData += constants.PtrSize
-				case "MOV", "MOVUPS", "MOVZ", "MOVZX", "MOVQ", "MOVSD_XMM", "MOVDQU":
-					epilogue.Size = maxExtraCodeSize_PCRELxMOV
-				case "CMP", "CMPL":
-					epilogue.Size = maxExtraCodeSize_PCRELxCMPL
-				case "CALL":
-					epilogue.Size = maxExtraCodeSize_PCRELxCALL
-					linker.ExtraData += constants.PtrSize
-				case "JMP":
-					epilogue.Size = maxExtraCodeSize_PCRELxJMP
-					linker.ExtraData += constants.PtrSize
-				default:
-				}
 			case reloctype.R_ARM64_GOTPCREL:
 				linker.ExtraData += constants.PtrSize
+			case reloctype.R_CALL, reloctype.R_PCREL:
+				opName := obj.GetOpName(reloc.Op)
+				switch opName {
+				case "LEA", "CALL", "JMP":
+					linker.ExtraData += constants.PtrSize
+				}
+				if config, ok := amd64RelocateConfigs[opName]; ok {
+					epilogue.Size = len(config.code)
+				}
 			}
 
 			if epilogue.Size > 0 {
@@ -101,10 +79,8 @@ func (linker *Linker) relocate(codeModule *CodeModule, symbolMap, symPtr map[str
 					offset := uint32(segment.dataBase + segment.dataOff - (addrBase + loc.GetEnd()))
 					byteOrder.PutUint32(relocByte[loc.Offset:], offset)
 					putAddressAddOffset(byteOrder, segment.dataByte, &segment.dataOff, uint64(tlsOffset))
-				case reloctype.R_CALL, reloctype.R_CALL | reloctype.R_WEAK:
-					err = linker.relocateCALL(symAddr, &loc, segment, relocByte, addrBase)
-				case reloctype.R_PCREL:
-					err = linker.relocatePCREL(symAddr, &loc, segment, relocByte, addrBase)
+				case reloctype.R_CALL, reloctype.R_CALL | reloctype.R_WEAK, reloctype.R_PCREL:
+					err = linker.relocateAMD64(symAddr, &loc, segment, relocByte)
 				case reloctype.R_CALLARM, reloctype.R_CALLARM64, reloctype.R_CALLARM64 | reloctype.R_WEAK:
 					linker.relocateCALLARM(symbolMap[loc.SymName], &loc, segment)
 				case reloctype.R_ADDRARM64, reloctype.R_ARM64_GOTPCREL,

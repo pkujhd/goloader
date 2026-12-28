@@ -8,6 +8,12 @@ import (
 	"github.com/pkujhd/goloader/objabi/reloctype"
 )
 
+const (
+	maxExtraCodeSize_ADDRARM64        = 24
+	maxExtraCodeSize_CALLARM64        = 16
+	maxExtraCodeSize_ARM64_PCREL_LDST = 24
+)
+
 func (linker *Linker) relocateADRP(mCode []byte, loc *obj.Reloc, segment *segment, symAddr uintptr) (err error) {
 	byteOrder := linker.Arch.ByteOrder
 	offset := int64(symAddr) - ((int64(segment.codeBase) + int64(loc.Offset)) &^ 0xFFF)
