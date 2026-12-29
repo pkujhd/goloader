@@ -86,7 +86,7 @@ func patchPCValues(linker *Linker, pcVals *[]byte, reloc obj.Reloc) {
 		return
 	}
 	var pcQuantum uintptr = 1
-	if linker.Arch.Family == sys.ARM64 {
+	if linker.Arch.Family == sys.ARM64 || linker.Arch.Family == sys.ARM {
 		pcQuantum = 4
 	}
 	val, startPC := pcValue(*pcVals, uintptr(reloc.Offset))
