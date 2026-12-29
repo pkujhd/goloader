@@ -625,9 +625,10 @@ func Load(linker *Linker, symPtr map[string]uintptr) (codeModule *CodeModule, er
 	if symbolMap, err = linker.addSymbolMap(symPtr, codeModule); err == nil {
 		if err = linker.relocate(codeModule, symbolMap, symPtr); err == nil {
 			if err = linker.buildModule(codeModule, symbolMap, symPtr); err == nil {
-				mmap.MakeThreadJITCodeExecutable(uintptr(codeModule.codeBase), codeSeg.maxLen)
-				if err = linker.doInitialize(symPtr, symbolMap); err == nil {
-					return codeModule, err
+				if err = mmap.MakeThreadJITCodeExecutable(codeSeg.codeByte); err == nil {
+					if err = linker.doInitialize(symPtr, symbolMap); err == nil {
+						return codeModule, err
+					}
 				}
 			}
 		}

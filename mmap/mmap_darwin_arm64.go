@@ -24,9 +24,15 @@ import (
 	"unsafe"
 )
 
-func MakeThreadJITCodeExecutable(ptr uintptr, len int) {
+func MakeThreadJITCodeExecutable(bytes []byte) error {
 	C.jit_write_protect(C.int(1))
-	C.cache_invalidate(unsafe.Pointer(ptr), C.size_t(len))
+	err := syscall.Mprotect(bytes, syscall.PROT_READ|syscall.PROT_EXEC)
+	if err != nil {
+		return err
+	}
+	slice := (*sliceHeader)(unsafe.Pointer(&bytes))
+	C.cache_invalidate(unsafe.Pointer(slice.Data), C.size_t(slice.Cap))
+	return nil
 }
 
 func Mmap(size int) ([]byte, error) {
@@ -34,7 +40,7 @@ func Mmap(size int) ([]byte, error) {
 		0,
 		0,
 		size,
-		syscall.PROT_READ|syscall.PROT_WRITE|syscall.PROT_EXEC,
+		syscall.PROT_READ|syscall.PROT_WRITE,
 		syscall.MAP_PRIVATE|syscall.MAP_ANON|syscall.MAP_JIT)
 	if err != nil {
 		err = os.NewSyscallError("syscall.Mmap", err)

@@ -9,14 +9,8 @@ import (
 	"unsafe"
 )
 
-// See reflect/value.go sliceHeader
-type sliceHeader struct {
-	Data uintptr
-	Len  int
-	Cap  int
-}
-
-func MakeThreadJITCodeExecutable(ptr uintptr, len int) {
+func MakeThreadJITCodeExecutable(bytes []byte) error {
+	return nil
 }
 
 func Mmap(size int) ([]byte, error) {

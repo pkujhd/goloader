@@ -8,7 +8,8 @@ import (
 	"syscall"
 )
 
-func MakeThreadJITCodeExecutable(ptr uintptr, len int) {
+func MakeThreadJITCodeExecutable(bytes []byte) error {
+	return nil
 }
 
 func Mmap(size int) ([]byte, error) {
