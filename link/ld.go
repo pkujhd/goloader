@@ -11,6 +11,7 @@ import (
 	"unsafe"
 
 	"github.com/pkujhd/goloader/constants"
+	"github.com/pkujhd/goloader/mmap"
 	"github.com/pkujhd/goloader/obj"
 	"github.com/pkujhd/goloader/objabi/funcalign"
 	"github.com/pkujhd/goloader/objabi/reloctype"
@@ -574,7 +575,7 @@ func Load(linker *Linker, symPtr map[string]uintptr) (codeModule *CodeModule, er
 	codeSeg := &codeModule.segment.codeSeg
 	codeSeg.length = len(linker.Code)
 	codeSeg.maxLen = alignof(codeSeg.length, constants.PageSize)
-	codeByte, err := Mmap(codeSeg.maxLen)
+	codeByte, err := mmap.Mmap(codeSeg.maxLen)
 	if err != nil {
 		return nil, err
 	}
@@ -595,9 +596,9 @@ func Load(linker *Linker, symPtr map[string]uintptr) (codeModule *CodeModule, er
 	dataSeg.length = dataSeg.dataLen + dataSeg.noPtrTypeDataLen + dataSeg.noPtrItabDataLen + dataSeg.noPtrDataLen + dataSeg.pclntabLen + dataSeg.bssLen + dataSeg.noPtrBssLen
 	dataSeg.maxLen = alignof(dataSeg.length+linker.ExtraData, constants.PageSize)
 	dataSeg.dataOff = 0
-	dataByte, err := MmapData(dataSeg.maxLen)
+	dataByte, err := mmap.MmapData(dataSeg.maxLen)
 	if err != nil {
-		_ = Munmap(dataSeg.dataByte)
+		_ = mmap.Munmap(codeSeg.codeByte)
 		return nil, err
 	}
 	dataSeg.dataByte = dataByte
@@ -624,7 +625,7 @@ func Load(linker *Linker, symPtr map[string]uintptr) (codeModule *CodeModule, er
 	if symbolMap, err = linker.addSymbolMap(symPtr, codeModule); err == nil {
 		if err = linker.relocate(codeModule, symbolMap, symPtr); err == nil {
 			if err = linker.buildModule(codeModule, symbolMap, symPtr); err == nil {
-				MakeThreadJITCodeExecutable(uintptr(codeModule.codeBase), codeSeg.maxLen)
+				mmap.MakeThreadJITCodeExecutable(uintptr(codeModule.codeBase), codeSeg.maxLen)
 				if err = linker.doInitialize(symPtr, symbolMap); err == nil {
 					return codeModule, err
 				}
@@ -678,6 +679,6 @@ func (cm *CodeModule) Unload() {
 	runtime.GC()
 	removeModule(cm.module)
 	modulesinit()
-	_ = Munmap(cm.codeByte)
-	_ = Munmap(cm.dataByte)
+	_ = mmap.Munmap(cm.codeByte)
+	_ = mmap.Munmap(cm.dataByte)
 }
